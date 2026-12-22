@@ -141,8 +141,13 @@ function interpClinique(d) {
     // Fiabilité — basée sur l'erreur de validation si dispo, sinon l'ajustement.
     const useTest = d.n_test && d.mape_test != null;
     const mapeRef = useTest ? d.mape_test : d.mape;
+    // R² ≤ 0 (historique ou validation) : le modèle ne fait pas mieux qu'une moyenne.
+    const sansApport = [d.r2, d.r2_test].some(v => v != null && v <= 0);
     let tier, col, conseil;
-    if (mapeRef <= 10) {
+    if (sansApport) {
+        tier = 'Fiabilité limitée'; col = C.red;
+        conseil = `marge d'erreur d'environ ${Math.round(mapeRef)}%, mais le modèle ne fait pas mieux qu'une simple moyenne des cas : à interpréter avec prudence`;
+    } else if (mapeRef <= 10) {
         tier = 'Prévision fiable'; col = C.green;
         conseil = `marge d'erreur d'environ ${Math.round(mapeRef)}% — exploitable pour planifier les ressources`;
     } else if (mapeRef <= 20) {
@@ -167,7 +172,10 @@ function interpClinique(d) {
     else                             { tendTxt = 'stable';      tendCol = C.navy;   }
 
     let action;
-    if (pctPic != null && pctPic >= 20) {
+    if (sansApport) {
+        action = `<div class="cli-action cli-info"><i class="fa-solid fa-circle-info"></i>
+            <span>Ne pas fonder de décision sur cette seule prévision : se référer aux cas observés et à l'avis des équipes de terrain.</span></div>`;
+    } else if (pctPic != null && pctPic >= 20) {
         action = `<div class="cli-action cli-alert"><i class="fa-solid fa-triangle-exclamation"></i>
             <span>Hausse marquée attendue (<strong>+${pctPic}%</strong> au pic de <strong>${pic.mois}</strong>) :
             anticiper le renforcement du dépistage et des capacités d'accueil dès maintenant.</span></div>`;

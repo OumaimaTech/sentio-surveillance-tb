@@ -394,7 +394,9 @@ def export_pdf():
             mape = data.get("mape", 100)
             r2   = data.get("r2", 0)
             src  = "ajustement"
-        qual = "Bonne" if mape <= 10 else "Correcte" if mape <= 20 else "À améliorer"
+        # R² ≤ 0 (historique ou validation) : le modèle ne fait pas mieux qu'une moyenne
+        sans_apport = any(v is not None and v <= 0 for v in (data.get("r2"), data.get("r2_test")))
+        qual = "Limitée" if sans_apport else "Bonne" if mape <= 10 else "Correcte" if mape <= 20 else "À améliorer"
         elems.append(Spacer(1, 10))
         elems.append(Paragraph(
             f"Interprétation ({src}) : MAPE = {mape}% · R² = {r2} → Fiabilité {qual}.", note_s))
@@ -402,10 +404,10 @@ def export_pdf():
             elems.append(Paragraph(
                 f"RMSE, MAE, MAPE et R² sont calculés sans les {data['n_amorce']} premiers mois, "
                 "nécessaires au démarrage du modèle.", note_s))
-        if min(data.get("r2") or 0, data.get("r2_test") or 0) < 0:
+        if sans_apport:
             elems.append(Paragraph(
-                "Un R² négatif signifie que, sur la période mesurée, le modèle fait moins bien "
-                "qu'une simple moyenne : la prévision est à interpréter avec prudence.", note_s))
+                "Un R² nul ou négatif signifie que, sur la période mesurée, le modèle ne fait pas "
+                "mieux qu'une simple moyenne : la prévision est à interpréter avec prudence.", note_s))
 
         doc.build(elems)
         buf.seek(0)
