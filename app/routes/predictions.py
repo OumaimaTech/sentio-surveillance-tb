@@ -197,6 +197,7 @@ def export_excel():
         if "aic"       in data: metrics.append(("AIC",       str(data["aic"])))
         if "bic"       in data: metrics.append(("BIC",       str(data["bic"])))
         if "n_lags"    in data: metrics.append(("N Lags",    str(data["n_lags"])))
+        if "n_amorce"  in data: metrics.append(("Mois de démarrage exclus", str(data["n_amorce"])))
         # ── Validation hors-échantillon (backtest) ──
         if data.get("n_test"):
             metrics.append(("— Validation (test sur %s mois) —" % data["n_test"], ""))
@@ -397,6 +398,14 @@ def export_pdf():
         elems.append(Spacer(1, 10))
         elems.append(Paragraph(
             f"Interprétation ({src}) : MAPE = {mape}% · R² = {r2} → Fiabilité {qual}.", note_s))
+        if data.get("n_amorce"):
+            elems.append(Paragraph(
+                f"RMSE, MAE, MAPE et R² sont calculés sans les {data['n_amorce']} premiers mois, "
+                "nécessaires au démarrage du modèle.", note_s))
+        if min(data.get("r2") or 0, data.get("r2_test") or 0) < 0:
+            elems.append(Paragraph(
+                "Un R² négatif signifie que, sur la période mesurée, le modèle fait moins bien "
+                "qu'une simple moyenne : la prévision est à interpréter avec prudence.", note_s))
 
         doc.build(elems)
         buf.seek(0)

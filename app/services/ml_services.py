@@ -390,21 +390,19 @@ class PredicteurTB:
         y_pred    = fitted.values
         residuals = y_true - y_pred
 
-        rmse = float(np.sqrt(np.mean(residuals ** 2)))
-        mae  = float(np.mean(np.abs(residuals)))
-        mape = float(np.mean(np.abs(residuals / np.maximum(y_true, 1))) * 100)
-        ss_res = float(np.sum(residuals ** 2))
-        ss_tot = float(np.sum((y_true - y_true.mean()) ** 2))
-        r2   = float(1 - ss_res / ss_tot) if ss_tot > 0 else 0.0
+        # La double différenciation (d=1, D=1, s=12) consomme les 13 premiers mois :
+        # le modèle n'y prédit rien de valable, ils sont exclus des métriques.
+        n_amorce = 1 + 12
+        metriques = _metrics(y_true[n_amorce:], y_pred[n_amorce:])
 
         historique = [
             {
                 "ds":       str(d)[:7],
                 "y_reel":   float(y),
-                "yhat":     float(yh),
-                "residual": float(r),
+                "yhat":     float(yh) if i >= n_amorce else None,
+                "residual": float(r) if i >= n_amorce else None,
             }
-            for d, y, yh, r in zip(dates, y_true, y_pred, residuals)
+            for i, (d, y, yh, r) in enumerate(zip(dates, y_true, y_pred, residuals))
         ]
 
         return {
@@ -412,10 +410,8 @@ class PredicteurTB:
             "horizon_mois": horizon_mois,
             "aic":  round(float(res.aic), 2),
             "bic":  round(float(res.bic), 2),
-            "rmse": round(rmse, 2),
-            "mae":  round(mae,  2),
-            "mape": round(mape, 1),
-            "r2":   round(r2,   3),
+            **metriques,
+            "n_amorce": n_amorce,
             "n_test": n_test,
             **test_metrics,
             "historique": historique,
