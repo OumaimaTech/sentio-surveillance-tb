@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Mois inhabituels{% endblock %}
+{% block navbar_title %}Surveillance des mois inhabituels{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<script src="{{ url_for('static', filename='js/chart-theme.js') }}"></script>
+<style>
+/* ── Panneau paramètres (style clair et compact) ── */
+.params-bar {
+    background: #fff; border-radius: var(--radius); padding: 14px 18px;
+    box-shadow: var(--shadow); margin-bottom: 16px;
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+}
+.params-bar .pb-title {
+    font-size: 11px; font-weight: 800; color: var(--navy);
+    text-transform: uppercase; letter-spacing: .7px;
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    flex-shrink: 0;
+}
+.pb-sep { width: 1px; height: 36px; background: var(--border); flex-shrink: 0; }
+.pb-item { display: flex; flex-direction: column; gap: 4px; min-width: 120px; flex: 1; }
+.pb-item label {
+    font-size: 9px; font-weight: 700; color: var(--text-light);
+    text-transform: uppercase; letter-spacing: .6px;
+    display: flex; align-items: center; justify-content: space-between;
+}
+.pb-item label span { color: var(--teal); font-size: 11px; font-weight: 800; letter-spacing: 0; }
+.pb-slider {
+    -webkit-appearance: none; width: 100%; height: 4px;
+    border-radius: 2px; background: var(--input-bg); outline: none; cursor: pointer;
+}
+.pb-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--teal); cursor: pointer;
+    box-shadow: 0 1px 4px rgba(50,157,156,.4);
+}
+.pb-select {
+    background: var(--input-bg); border: 1.5px solid transparent; border-radius: 7px;
+    padding: 6px 10px; font-size: 11px; font-weight: 600;
+    font-family: 'Montserrat', sans-serif; color: var(--text-dark); outline: none; cursor: pointer;
+}
+.pb-select:focus { border-color: var(--teal); }
+.btn-lancer-anom {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 20px; background: var(--navy); color: #fff; border: none;
+    border-radius: 9px; font-size: 12px; font-weight: 700;
+    font-family: 'Montserrat', sans-serif; cursor: pointer; transition: background .2s;
+    white-space: nowrap; flex-shrink: 0; margin-left: auto; align-self: flex-end;
+}
+.btn-lancer-anom:hover { background: var(--navy-dark); }
+.btn-lancer-anom:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ── Consensus compact ── */
+.consensus-card {
+    background: #fff; border-radius: var(--radius);
+    box-shadow: var(--shadow); margin-bottom: 16px;
+    border-left: 4px solid var(--navy);
+    display: flex; align-items: stretch; overflow: hidden;
+}
+.consensus-left {
+    padding: 14px 18px; background: var(--navy); color: #fff;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: 8px; min-width: 200px;
+}
+.consensus-left .cl-title { font-size: 12px; font-weight: 700; letter-spacing: .3px; }
+.consensus-left .cl-sub   { font-size: 10px; opacity: .65; }
+.consensus-counts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.ccount {
+    background: rgba(255,255,255,.12); border-radius: 7px;
+    padding: 6px 10px; text-align: center; min-width: 52px;
+}
+.ccount .cv { font-size: 18px; font-weight: 800; line-height: 1; }
+.ccount .cl { font-size: 8px; opacity: .7; text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
+.ccount.rouge { background: rgba(231,76,60,.25); }
+.consensus-right {
+    flex: 1; padding: 14px 18px; display: flex; flex-direction: column;
+    justify-content: center; gap: 6px;
+}
+.consensus-right .cr-label {
+    font-size: 10px; font-weight: 700; color: var(--text-light);
+    text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px;
+}
+.anomalie-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    border-radius: 7px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+    margin: 2px; border: 1.5px solid;
+}
+.anomalie-chip.rouge  { background: rgba(231,76,60,.08); color: #e74c3c; border-color: rgba(231,76,60,.25); }
+.anomalie-chip.orange { background: rgba(243,156,18,.08); color: #e67e22; border-color: rgba(243,156,18,.25); }
+.anomalie-chip.info   { background: rgba(50,157,156,.08); color: var(--teal); border-color: rgba(50,157,156,.25); }
+
+/* ── Modèle card ── */
+.model-card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; margin-bottom: 16px; }
+.model-header { padding: 12px 18px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); }
+.model-badge { padding: 3px 12px; border-radius: 20px; font-size: 10px; font-weight: 700; letter-spacing: .5px; }
+.model-body { padding: 18px; }
+
+/* ── Métriques ── */
+.metric-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.metric-box { background: var(--input-bg); border-radius: 9px; padding: 9px 14px; display: flex; flex-direction: column; align-items: center; min-width: 80px; }
+.metric-box .m-val { font-size: 18px; font-weight: 700; color: var(--navy); line-height: 1; }
+.metric-box .m-lbl { font-size: 9px; color: var(--text-light); font-weight: 600; letter-spacing: .7px; text-transform: uppercase; margin-top: 3px; }
+
+/* ── Export ── */
+.export-row { display: flex; gap: 8px; margin-top: 12px; }
+.btn-export { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: none; border-radius: 8px; font-size: 11px; font-weight: 700; font-family: 'Montserrat', sans-serif; cursor: pointer; transition: all .2s; }
+.btn-pdf   { background: #e74c3c; color: #fff; } .btn-pdf:hover   { background: #c0392b; }
+.btn-excel { background: #27ae60; color: #fff; } .btn-excel:hover { background: #229954; }
+
+/* ── Loading ── */
+.ml-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; gap: 10px; color: var(--text-mid); font-size: 12px; font-weight: 600; }
+.ml-spinner { width: 30px; height: 30px; border: 3px solid var(--input-bg); border-top-color: var(--teal); border-radius: 50%; animation: spin .7s linear infinite; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fa-solid fa-triangle-exclamation" style="color:var(--teal);margin-right:10px;"></i>Surveillance des mois inhabituels</h1>
+    <p>Repère automatiquement les mois où le nombre de cas s'écarte nettement de la normale</p>
+</div>
+
+<!-- ══ PARAMÈTRES SIMPLES ═══════════════════════════════════════════════════ -->
+<div class="params-bar">
+    <div class="pb-title">
+        <i class="fa-solid fa-sliders" style="color:var(--teal);"></i>Réglages
+    </div>
+    <div class="pb-sep"></div>
+
+    <div style="display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:9px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.6px;">Année</label>
+        <select class="pb-select" id="sl-annee" onchange="lancerAnalyse()">
+            <option value="">Toutes</option>
+            <option value="2023">2023</option>
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+        </select>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:9px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.6px;">Sensibilité de détection</label>
+        <select class="pb-select" id="sl-sensibilite" onchange="lancerAnalyse()">
+            <option value="faible">Faible (uniquement les écarts majeurs)</option>
+            <option value="moyenne" selected>Moyenne (recommandée)</option>
+            <option value="elevee">Élevée (repère le moindre écart)</option>
+        </select>
+    </div>
+</div>
+
+<!-- ══ RÉSUMÉ ═══════════════════════════════════════════════════════════════ -->
+<div class="consensus-card" id="resume-section">
+    <div class="consensus-left">
+        <div class="cl-title"><i class="fa-solid fa-calendar-check" style="margin-right:6px;opacity:.8;"></i>Mois inhabituels</div>
+        <div class="cl-sub">Cas nettement au-dessus ou en dessous de la normale</div>
+        <div class="consensus-counts">
+            <div class="ccount"><div class="cv" id="cnt-total">—</div><div class="cl">Mois analysés</div></div>
+            <div class="ccount rouge"><div class="cv" id="cnt-anom">—</div><div class="cl">Inhabituels</div></div>
+        </div>
+    </div>
+    <div class="consensus-right">
+        <div class="cr-label">Mois repérés</div>
+        <div id="resume-dates">
+            <div class="ml-loading" style="padding:10px 0;">
+                <div class="ml-spinner"></div>
+                <span style="font-size:11px;">Analyse en cours…</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══ GRAPHIQUE + LISTE ════════════════════════════════════════════════════ -->
+<div class="model-card">
+    <div class="model-header">
+        <div style="width:10px;height:10px;border-radius:50%;background:var(--teal);flex-shrink:0;"></div>
+        <h3 style="font-size:14px;font-weight:700;color:var(--navy);flex:1;">Évolution mensuelle des cas</h3>
+        <span style="font-size:11px;color:var(--text-light);">Les mois inhabituels apparaissent en rouge</span>
+    </div>
+    <div class="model-body">
+        <div class="chart-wrapper tall" style="margin-bottom:16px;"><canvas id="chart-serie"></canvas></div>
+
+        <div style="overflow:auto;max-height:280px;">
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                <thead><tr>
+                    <th style="background:var(--navy);color:#fff;padding:8px 12px;font-size:10px;text-align:left;">Mois</th>
+                    <th style="background:var(--navy);color:#fff;padding:8px 12px;font-size:10px;text-align:left;">Cas enregistrés</th>
+                    <th style="background:var(--navy);color:#fff;padding:8px 12px;font-size:10px;text-align:left;">Écart à la normale</th>
+                </tr></thead>
+                <tbody id="liste-anom"></tbody>
+            </table>
+        </div>
+
+        <div class="export-row">
+            <button class="btn-export btn-pdf" onclick="exportAnomaliesPdf()">
+                <i class="fa-solid fa-file-pdf"></i> Export PDF
+            </button>
+            <button class="btn-export btn-excel" onclick="exportAnomaliesExcel()">
+                <i class="fa-solid fa-file-excel"></i> Export Excel
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/anomalies.js') }}"></script>
+{% endblock %}

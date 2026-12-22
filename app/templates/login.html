@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='oumaima/style.css') }}">
+    <title>Sentio, connexion</title>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <a href="{{ url_for('views.index') }}" class="back-home">
+        <i class="fa-solid fa-house"></i>
+        <span>Retour à l'accueil</span>
+    </a>
+
+    <div class="container" id="container">
+
+        <!-- SIGN UP FORM -->
+        <div class="form-container sign-up">
+            <form onsubmit="doRegister(event)">
+                <div class="form-logo" style="width:160px;height:130px;">
+                    <img src="{{ url_for('static', filename='logo_sentio.png') }}" alt="Sentio Logo">
+                </div>
+                <h1>Créer un compte</h1>
+                <div style="background:rgba(50,157,156,.1);border-radius:8px;padding:8px 12px;
+                            font-size:11px;font-weight:600;color:#329D9C;display:flex;align-items:center;gap:6px;width:100%;">
+                    <i class="fa-solid fa-stethoscope"></i>
+                    Inscription réservée aux médecins, après validation
+                </div>
+                <div id="msg-register" style="display:none;color:#e74c3c;font-size:12px;font-weight:600;text-align:center;padding:6px 0;"></div>
+                <div class="input-group">
+                    <i class="fa-solid fa-user"></i>
+                    <input type="text" id="reg-username" placeholder="Nom d'utilisateur" required/>
+                </div>
+                <div class="input-group">
+                    <i class="fa-solid fa-envelope"></i>
+                    <input type="email" id="reg-email" placeholder="dr.prenom@sentio.ma" required
+                           pattern=".*@sentio\.ma$" title="Email doit être au format @sentio.ma"/>
+                </div>
+                <div class="input-group">
+                    <i class="fa-solid fa-lock"></i>
+                    <input type="password" id="signup-password" placeholder="Mot de passe" required/>
+                    <button type="button" class="toggle-pw" onclick="togglePassword('signup-password', this)">
+                        <i class="fa-solid fa-eye"></i>
+                    </button>
+                </div>
+                <label class="remember-label">
+                    <input type="checkbox" class="remember-check" id="reg-remember"/>
+                    <span class="checkmark"></span>
+                    Mémoriser le mot de passe
+                </label>
+                <button type="submit" class="btn-primary" id="btn-register">S'inscrire</button>
+            </form>
+        </div>
+
+        <!-- SIGN IN FORM -->
+        <div class="form-container sign-in">
+            <form onsubmit="doLogin(event)">
+                <div class="form-logo" style="width:160px;height:130px;">
+                    <img src="{{ url_for('static', filename='logo_sentio.png') }}" alt="Sentio Logo">
+                </div>
+                <h1>Connexion</h1>
+                <div class="role-toggle" id="role-toggle-signin">
+                    <div class="role-slider"></div>
+                    <button type="button" class="role-btn active" data-role="docteur">
+                        <i class="fa-solid fa-stethoscope"></i> Docteur
+                    </button>
+                    <button type="button" class="role-btn" data-role="admin">
+                        <i class="fa-solid fa-user-tie"></i> Administrateur
+                    </button>
+                </div>
+                <div id="msg-login" style="display:none;color:#e74c3c;font-size:12px;font-weight:600;text-align:center;padding:6px 0;"></div>
+                <div class="input-group">
+                    <i class="fa-solid fa-envelope"></i>
+                    <input type="text" id="login-email" placeholder="Email ou nom d'utilisateur" required/>
+                </div>
+                <div class="input-group">
+                    <i class="fa-solid fa-lock"></i>
+                    <input type="password" id="signin-password" placeholder="Mot de passe" required/>
+                    <button type="button" class="toggle-pw" onclick="togglePassword('signin-password', this)">
+                        <i class="fa-solid fa-eye"></i>
+                    </button>
+                </div>
+                <label class="remember-label">
+                    <input type="checkbox" class="remember-check" id="login-remember"/>
+                    <span class="checkmark"></span>
+                    Mémoriser le mot de passe
+                </label>
+                <a href="#" class="forgot-link">
+                    <i class="fa-solid fa-key fa-xs"></i> Mot de passe oublié ?
+                </a>
+                <button type="submit" class="btn-primary" id="btn-login">Se connecter</button>
+            </form>
+        </div>
+
+        <!-- TOGGLE PANEL -->
+        <div class="toggle-container">
+            <div class="toggle">
+                <canvas class="panel-canvas" id="panel-canvas-left"></canvas>
+                <canvas class="panel-canvas" id="panel-canvas-right"></canvas>
+                <div class="toggle-panel toggle-left">
+                    <img src="{{ url_for('static', filename='logo_sentio.png') }}"
+                         class="toggle-logo-img" alt="Sentio">
+                    <h1>Déjà membre ?</h1>
+                    <p>Connectez-vous pour accéder à SENTIO</p>
+                    <button class="hidden" id="login">Se connecter</button>
+                </div>
+                <div class="toggle-panel toggle-right">
+                    <img src="{{ url_for('static', filename='logo_sentio.png') }}"
+                         class="toggle-logo-img" alt="Sentio"
+                         style="width:200px;height:200px;filter:drop-shadow(0 4px 20px rgba(0,0,0,.4)) brightness(1.15);">
+                    <p style="font-size:13px;line-height:1.7;opacity:.9;margin-bottom:20px;font-weight:500;">
+                        Système de surveillance épidémiologique<br>de la tuberculose à Tanger
+                    </p>
+                    <button class="hidden" id="register">Créer un compte</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script d'Oumaima (animations) -->
+    <script src="{{ url_for('static', filename='oumaima/script.js') }}"></script>
+
+    <!-- Notre API Flask -->
+    <script>
+    // Déjà connecté ? On vérifie le cookie JWT (même source que la garde serveur)
+    // pour éviter toute boucle de redirection. Le cookie part automatiquement.
+    fetch('/auth/me')
+        .then(r => { if (r.ok) window.location.href = '/dashboard'; })
+        .catch(() => { /* hors ligne : rester sur le login */ });
+
+    // ── Récupérer le rôle sélectionné dans un toggle ──────────────────────────
+    function getSelectedRole(toggleId) {
+        const active = document.querySelector(`#${toggleId} .role-btn.active`);
+        return active ? active.getAttribute('data-role') : 'docteur';
+    }
+
+    // ── Connexion ─────────────────────────────────────────────────────────────
+    async function doLogin(e) {
+        e.preventDefault();
+        const identifier = document.getElementById('login-email').value.trim();
+        const password   = document.getElementById('signin-password').value;
+        const role       = getSelectedRole('role-toggle-signin');
+        const btn        = document.getElementById('btn-login');
+        const msg        = document.getElementById('msg-login');
+
+        msg.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Connexion…';
+
+        try {
+            const res  = await fetch('/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: identifier, password }),
+            });
+
+            let data;
+            try {
+                data = await res.json();
+            } catch (parseErr) {
+                // La réponse n'est pas du JSON (page d'erreur HTML, serveur indisponible, etc.)
+                throw new Error('Une erreur est survenue, veuillez réessayer');
+            }
+
+            if (!res.ok) throw new Error(data.error || 'Identifiants invalides');
+
+            // Vérification du rôle
+            const userRole = data.user.role;
+            if (role === 'admin' && userRole !== 'admin') {
+                throw new Error('Accès refusé : ce compte n\'est pas administrateur');
+            }
+            if (role !== 'admin' && userRole === 'admin') {
+                throw new Error('Utilisez l\'accès Administrateur');
+            }
+
+            localStorage.setItem('sentio_token',  data.access_token);
+            localStorage.setItem('sentio_refresh', data.refresh_token || '');
+            window.location.href = '/dashboard';
+
+        } catch(err) {
+            msg.textContent    = err.message;
+            msg.style.display  = 'block';
+            btn.disabled       = false;
+            btn.textContent    = 'Se connecter';
+        }
+    }
+
+    // ── Inscription ───────────────────────────────────────────────────────────
+    async function doRegister(e) {
+        e.preventDefault();
+        const username = document.getElementById('reg-username').value.trim();
+        const email    = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('signup-password').value;
+        const btn      = document.getElementById('btn-register');
+        const msg      = document.getElementById('msg-register');
+
+        msg.style.display = 'none';
+        btn.disabled = true;
+        btn.textContent = 'Inscription…';
+
+        try {
+            const res  = await fetch('/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, email, password, role: 'docteur' }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Erreur d\'inscription');
+
+            msg.style.color   = '#27ae60';
+            msg.textContent   = '✓ Compte créé ! En attente de validation.';
+            msg.style.display = 'block';
+            setTimeout(() => document.getElementById('login').click(), 2000);
+
+        } catch(err) {
+            msg.style.color   = '#e74c3c';
+            msg.textContent   = err.message;
+            msg.style.display = 'block';
+            btn.disabled      = false;
+            btn.textContent   = 'S\'inscrire';
+        }
+    }
+    </script>
+</body>
+</html>

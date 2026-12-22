@@ -1,0 +1,17 @@
+# ── Linguist — détection des langages GitHub ──────────────────────────────────
+# Force Python comme langage principal du projet
+
+# Templates HTML → documentation (ne compte pas dans les stats)
+app/templates/**   linguist-documentation=true
+
+# Fichiers statiques → vendored (ne compte pas)
+app/static/**      linguist-vendored=true
+
+# Python → détectable et langage principal
+*.py               linguist-detectable=true
+
+# SQL → utilitaires
+*.sql              linguist-detectable=false
+
+# Script execute dans un conteneur Linux : fins de ligne LF obligatoires
+*.sh               text eol=lf

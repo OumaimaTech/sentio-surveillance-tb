@@ -1,0 +1,20 @@
+# Environnement Python local (ne doit jamais entrer dans l'image)
+venv/
+__pycache__/
+*.pyc
+
+# Git & secrets
+.git/
+.gitignore
+.env
+.env.example
+
+# Fichiers lourds / inutiles au fonctionnement de l'app
+presentation/
+sentiointerface.mp4
+UML/
+*.md
+
+# Scripts utilitaires temporaires
+_*.py
+users_backup.json

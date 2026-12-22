@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Carte spatiale{% endblock %}
+{% block navbar_title %}Analyse spatiale de la tuberculose à Tanger{% endblock %}
+
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+#map-container { height:520px; border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow); }
+.leaflet-popup-content-wrapper { font-family:'Montserrat',sans-serif; border-radius:12px; padding:0; overflow:hidden; min-width:220px; }
+.leaflet-popup-content { margin:0; }
+
+.popup-header { padding:10px 14px; color:#fff; font-weight:700; font-size:13px; }
+.popup-body   { padding:10px 14px; font-size:12px; }
+.popup-row    { display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid rgba(0,0,0,.06); }
+.popup-row:last-child { border-bottom:none; }
+.popup-key    { color:#4a6070; }
+.popup-val    { font-weight:700; color:#1a2e3b; }
+
+.tb-bar       { display:flex; height:6px; border-radius:3px; overflow:hidden; margin:6px 0 2px; }
+.tb-bar-pulm  { background:#1A3C6E; }
+.tb-bar-extra { background:#329D9C; }
+.tb-bar-mixte { background:#2ECC71; }
+
+.map-legend {
+    background:#fff; padding:14px 16px; border-radius:12px;
+    box-shadow:0 4px 16px rgba(26,60,110,0.15); font-size:12px; min-width:180px;
+}
+.legend-title { font-weight:700; color:#1A3C6E; margin-bottom:10px; font-size:13px; }
+.legend-item  { display:flex; align-items:center; gap:8px; margin:5px 0; }
+.legend-dot   { width:14px; height:14px; border-radius:50%; flex-shrink:0; border:2px solid rgba(255,255,255,.8); box-shadow:0 1px 4px rgba(0,0,0,.2); }
+.legend-sep   { border:none; border-top:1px solid #eef8f2; margin:8px 0; }
+
+.annee-filter { background:#fff; border-radius:12px; padding:10px 16px; box-shadow:var(--shadow); margin-bottom:16px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.annee-btn    { padding:7px 20px; border:2px solid transparent; border-radius:8px; font-size:12px; font-weight:700; font-family:'Montserrat',sans-serif; cursor:pointer; transition:all .25s; background:var(--input-bg); color:var(--text-mid); }
+.annee-btn:hover  { border-color:var(--teal); color:var(--teal); }
+.annee-btn.active { background:var(--navy); color:#fff; border-color:var(--navy); box-shadow:0 3px 10px rgba(26,60,110,.25); }
+
+.export-btn { display:inline-flex; align-items:center; gap:7px; padding:9px 18px; border:none; border-radius:9px; font-size:12px; font-weight:700; font-family:'Montserrat',sans-serif; cursor:pointer; transition:all .2s; }
+.export-img { background:var(--navy); color:#fff; }
+.export-img:hover { background:var(--navy-dark); transform:translateY(-1px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fa-solid fa-map-location-dot" style="color:var(--teal);margin-right:10px;"></i>Analyse spatiale de la tuberculose à Tanger</h1>
+    <p>Distribution géographique, type de tuberculose et distance au CDTMR</p>
+</div>
+
+<!-- KPIs + filtres -->
+<div class="annee-filter">
+    <span style="font-size:11px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;margin-right:4px;">
+        <i class="fa-solid fa-calendar-days" style="color:var(--teal);margin-right:5px;"></i>Année
+    </span>
+    <button class="annee-btn active" onclick="setAnneeMap(null,this)">Toutes</button>
+    <button class="annee-btn" onclick="setAnneeMap(2023,this)">2023</button>
+    <button class="annee-btn" onclick="setAnneeMap(2024,this)">2024</button>
+    <button class="annee-btn" onclick="setAnneeMap(2025,this)">2025</button>
+    <label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--text-mid);margin-left:14px;cursor:pointer;">
+        <input type="checkbox" checked onchange="toggleCentres(this)" style="cursor:pointer;"> Afficher les centres de santé
+    </label>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-grid" id="kpi-map" style="margin-bottom:16px;">
+    <div class="loading"><div class="spinner"></div></div>
+</div>
+
+<!-- Carte principale -->
+<div class="chart-card" style="margin-bottom:16px;padding:0;overflow:hidden;">
+    <div style="padding:14px 20px 0;display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="font-size:14px;font-weight:700;color:var(--navy);">
+            <i class="fa-solid fa-draw-polygon" style="color:var(--teal);margin-right:6px;"></i>
+            Carte par commune et zones de proximité des centres (Tanger)
+        </h3>
+        <div style="display:flex;align-items:center;gap:12px;font-size:11px;font-weight:600;color:var(--text-mid);">
+            <span><i class="fa-solid fa-fill-drip" style="color:#e07b00;margin-right:4px;"></i>Couleur = nombre de cas</span>
+            <span><i class="fa-solid fa-arrow-pointer" style="color:var(--navy);margin-right:4px;"></i>Survol = détail par type</span>
+            <span style="color:#c0392b;"><i class="fa-solid fa-hospital-symbol"></i> CDTMR</span>
+        </div>
+    </div>
+    <div id="map-container" style="margin-top:12px;"></div>
+</div>
+
+<!-- Tableau détaillé -->
+<div class="table-card">
+    <div class="chart-card-header">
+        <h3><i class="fa-solid fa-table" style="color:var(--navy);margin-right:6px;"></i>
+            Foyers par commune / centre
+        </h3>
+        <div style="display:flex;align-items:center;gap:12px;margin-left:auto;">
+            <span id="map-total-label" style="font-size:11px;color:var(--text-light);"></span>
+            <button class="export-btn export-img" onclick="exportCentresPDF(this)">
+                <i class="fa-solid fa-file-pdf"></i> Télécharger PDF
+            </button>
+        </div>
+    </div>
+    <div style="overflow-x:auto;max-height:380px;overflow-y:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Commune / centre</th>
+                    <th>Type</th>
+                    <th>Total cas</th>
+                    <th>Pulmonaire</th>
+                    <th>Extra-pulmonaire</th>
+                    <th>Pulm. et extra (mixte)</th>
+                    <th>Dist. CDTMR</th>
+                </tr>
+            </thead>
+            <tbody id="table-map"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/map_d3.js') }}"></script>
+{% endblock %}

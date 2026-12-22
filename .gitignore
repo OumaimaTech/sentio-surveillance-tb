@@ -1,0 +1,27 @@
+# Environnement Python
+.env
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Donnees : ne jamais publier de donnees de sante, meme anonymisees
+/data/
+*.xlsx
+*.xls
+*.csv
+*.pkl
+/models/
+/notebooks/
+models_cache/
+
+# Documents locaux
+*.docx
+*.pptx
+*.pdf
+
+# IDE et systeme
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

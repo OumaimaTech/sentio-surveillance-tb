@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Prévision des cas{% endblock %}
+{% block navbar_title %}Prévision des cas de tuberculose{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/chart-theme.js') }}"></script>
+<style>
+/* ── Config panel ── */
+.config-panel {
+    background:#fff; border-radius:var(--radius); padding:20px 24px;
+    box-shadow:var(--shadow); margin-bottom:20px;
+}
+.config-panel h4 {
+    font-size:11px; font-weight:700; color:var(--text-mid);
+    text-transform:uppercase; letter-spacing:.7px; margin-bottom:12px;
+    display:flex; align-items:center; gap:6px;
+}
+.config-row { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-end; }
+.config-group { display:flex; flex-direction:column; gap:6px; }
+
+/* ── Toggles horizons / années ── */
+.toggle-group { display:flex; gap:5px; flex-wrap:wrap; }
+.toggle-pill {
+    padding:6px 14px; border:2px solid var(--border); border-radius:20px;
+    font-size:12px; font-weight:700; font-family:'Montserrat',sans-serif;
+    background:#fff; color:var(--text-mid); cursor:pointer; transition:all .2s;
+    user-select:none;
+}
+.toggle-pill.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+.toggle-pill:hover:not(.active) { border-color:var(--teal); color:var(--teal); }
+
+/* ── Model checkboxes ── */
+.model-toggle {
+    display:flex; align-items:center; gap:8px; padding:9px 16px;
+    border:2px solid var(--border); border-radius:12px; cursor:pointer;
+    font-size:12px; font-weight:700; font-family:'Montserrat',sans-serif;
+    color:var(--text-mid); background:#fff; transition:all .2s; user-select:none;
+}
+.model-toggle.on { color:#fff; border-color:transparent; }
+.model-toggle.prophet.on { background:var(--navy); }
+.model-toggle.sarima.on  { background:var(--teal); }
+.model-toggle.xgboost.on { background:#e67e22; }
+
+/* ── Bouton lancer ── */
+.btn-lancer {
+    display:inline-flex; align-items:center; gap:8px;
+    padding:10px 24px; background:linear-gradient(135deg,var(--teal),var(--navy));
+    color:#fff; border:none; border-radius:10px; font-size:13px; font-weight:700;
+    font-family:'Montserrat',sans-serif; cursor:pointer; transition:opacity .2s;
+}
+.btn-lancer:hover { opacity:.88; }
+.btn-lancer:disabled { opacity:.5; cursor:not-allowed; }
+
+/* ── Paramètre n_lags ── */
+.param-inline {
+    display:flex; align-items:center; gap:8px;
+    background:var(--input-bg); border-radius:8px; padding:8px 12px;
+    font-size:12px; font-weight:600; color:var(--text-mid);
+}
+.param-inline input[type=range] { width:80px; cursor:pointer; }
+.param-inline .pval { font-weight:700; color:var(--navy); min-width:14px; text-align:center; }
+
+/* ── Etat modèle ── */
+.model-section {
+    background:#fff; border-radius:var(--radius);
+    box-shadow:var(--shadow); margin-bottom:20px; overflow:hidden;
+}
+.model-section-header {
+    padding:14px 20px; display:flex; align-items:center; gap:12px;
+    border-bottom:1px solid var(--border); flex-wrap:wrap;
+}
+.model-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.model-section-body { padding:20px; }
+.model-state-chip {
+    margin-left:auto; padding:4px 12px; border-radius:20px;
+    font-size:11px; font-weight:700; display:flex; align-items:center; gap:5px;
+}
+.state-loading { background:rgba(243,156,18,.13); color:#e67e22; }
+.state-ok      { background:rgba(46,204,113,.13); color:#27ae60; }
+.state-error   { background:rgba(231,76,60,.1);   color:#e74c3c; }
+.state-idle    { background:rgba(139,163,177,.1); color:var(--text-light); }
+
+/* ── Error card ── */
+.error-card {
+    background:rgba(231,76,60,.05); border:1.5px solid rgba(231,76,60,.2);
+    border-radius:10px; padding:16px 20px; display:flex; align-items:flex-start; gap:12px;
+    font-size:12px; color:#c0392b; line-height:1.6;
+}
+.error-card i { font-size:18px; flex-shrink:0; margin-top:1px; }
+
+/* ── Métriques chips ── */
+.metric-chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+.metric-chip  {
+    background:var(--input-bg); border-radius:10px; padding:10px 15px;
+    display:flex; flex-direction:column; align-items:center; min-width:85px;
+}
+.mc-val   { font-size:17px; font-weight:700; color:var(--navy); line-height:1; }
+.mc-label { font-size:9px; font-weight:700; color:var(--text-mid);
+    text-transform:uppercase; letter-spacing:.6px; margin-top:4px; }
+.mc-sub   { font-size:9px; color:var(--text-light); margin-top:2px; }
+
+/* ── Interprétation ── */
+.interp-box {
+    background:linear-gradient(135deg,rgba(50,157,156,.06),rgba(26,60,110,.03));
+    border-left:4px solid var(--teal); border-radius:0 10px 10px 0;
+    padding:12px 16px; font-size:12px; line-height:1.75;
+    color:var(--text-mid); margin-bottom:16px;
+}
+.interp-box strong { color:var(--navy); }
+
+/* ── Bloc validation hors-échantillon ── */
+.val-box {
+    background:rgba(50,157,156,.05); border:1px dashed var(--teal);
+    border-radius:10px; padding:10px 14px; margin-bottom:16px;
+}
+.val-head {
+    font-size:11px; font-weight:800; color:var(--teal); text-transform:uppercase;
+    letter-spacing:.5px; margin-bottom:9px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+}
+.val-sub { font-size:10px; font-weight:500; color:var(--text-light); text-transform:none; letter-spacing:0; }
+.val-box .metric-chips { margin-bottom:0; }
+
+/* ── Légende explicative sous un titre de graphique ── */
+.chart-hint {
+    font-size:10px; font-weight:500; color:var(--text-light);
+    line-height:1.5; margin:-4px 0 9px; text-transform:none; letter-spacing:0;
+}
+.chart-hint b { color:var(--text-mid); font-weight:700; }
+
+/* ── Lecture clinique (lisible par les médecins) ── */
+.clinical-box {
+    background:#fff; border:1px solid var(--border); border-radius:12px;
+    padding:14px 16px; margin-bottom:16px; box-shadow:0 1px 4px rgba(26,60,110,.05);
+}
+.cli-head {
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;
+    padding-bottom:10px; border-bottom:1px dashed var(--border);
+}
+.cli-dot   { width:12px; height:12px; border-radius:50%; display:inline-block; flex-shrink:0; }
+.cli-title { font-size:12px; font-weight:800; color:var(--navy); text-transform:uppercase; letter-spacing:.5px; }
+.cli-tier  { font-size:12px; font-weight:700; }
+.cli-conseil { font-size:11px; color:var(--text-light); }
+.cli-grid  { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:12px; }
+.cli-item  { background:var(--input-bg); border-radius:9px; padding:10px 12px; }
+.cli-lbl   { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--text-mid); margin-bottom:5px; }
+.cli-val   { font-size:16px; font-weight:800; color:var(--navy); line-height:1.2; }
+.cli-mois  { font-size:11px; font-weight:600; color:var(--text-mid); }
+.cli-detail{ font-size:10px; color:var(--text-light); margin-top:4px; line-height:1.5; }
+.cli-action{ display:flex; align-items:flex-start; gap:9px; font-size:12px; line-height:1.6; padding:10px 13px; border-radius:9px; }
+.cli-action i { margin-top:2px; }
+.cli-alert { background:rgba(231,76,60,.08);  color:#c0392b; }
+.cli-ok    { background:rgba(46,204,113,.10); color:#1e8449; }
+.cli-info  { background:rgba(50,157,156,.10); color:#21807f; }
+@media(max-width:700px){ .cli-grid { grid-template-columns:1fr; } }
+
+/* ── Graphiques ── */
+.charts-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+.chart-sm { height:180px; }
+.chart-md { height:250px; }
+.chart-lg { height:310px; }
+
+/* ── Comparaison tableau ── */
+.cmp-table { width:100%; border-collapse:collapse; font-size:12px; }
+.cmp-table th {
+    background:var(--navy); color:#fff; padding:9px 14px;
+    text-align:left; font-size:10px; font-weight:700; letter-spacing:.5px; text-transform:uppercase;
+}
+.cmp-table td { padding:10px 14px; border-bottom:1px solid var(--border); }
+.cmp-table tr:hover td { background:var(--input-bg); }
+.cmp-star { color:#27ae60; margin-left:4px; font-size:11px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fa-solid fa-chart-line" style="color:var(--teal);margin-right:10px;"></i>Prévision des cas de tuberculose</h1>
+    <p>Estimation du nombre de cas attendus dans les prochains mois, pour anticiper les besoins</p>
+</div>
+
+<!-- ══ RÉSULTAT DE LA PRÉVISION (affiché automatiquement) ════════════════════ -->
+<div class="model-section" id="section-sarima">
+    <div class="model-section-header">
+        <div class="model-dot" style="background:var(--teal);"></div>
+        <h3 style="font-size:14px;font-weight:700;color:var(--navy);flex:1;">Prévision des cas de TB · 12 prochains mois</h3>
+    </div>
+    <div class="model-section-body" id="body-sarima">
+        <div style="text-align:center;padding:30px;color:var(--text-light);font-size:13px;">
+            <i class="fa-solid fa-spinner fa-spin" style="font-size:24px;margin-bottom:8px;display:block;"></i>
+            Chargement de la prévision…
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/predictions.js') }}"></script>
+{% endblock %}

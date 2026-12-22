@@ -1,0 +1,64 @@
+services:
+  # ── Base de données PostgreSQL ──────────────────────────────────────────────
+  postgres:
+    image: postgres:17
+    container_name: sentio_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sentio_tb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Definir DB_PASSWORD dans .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Definir APP_DB_PASSWORD dans .env}
+      READONLY_DB_PASSWORD: ${READONLY_DB_PASSWORD:?Definir READONLY_DB_PASSWORD dans .env}
+    ports:
+      # "PORT_MACHINE:PORT_CONTENEUR"
+      - "5434:5432"
+    volumes:
+      - sentio_data:/var/lib/postgresql/data
+      # Scripts SQL exécutés automatiquement au premier démarrage (volume neuf)
+      - ./database/01_setup_postgresql.sh:/docker-entrypoint-initdb.d/01_setup.sh
+      - ./database/02_create_tables.sql:/docker-entrypoint-initdb.d/02_tables.sql
+      - ./database/03_nouvelles_tables_uml.sql:/docker-entrypoint-initdb.d/03_tables.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sentio_tb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Application Flask (Gunicorn) ────────────────────────────────────────────
+  web:
+    build: .
+    container_name: sentio_web
+    restart: unless-stopped
+    environment:
+      # L'app parle à la base par le NOM du service "postgres" sur le port INTERNE 5432.
+      DATABASE_URL: "postgresql://sentio_user:${APP_DB_PASSWORD}@postgres:5432/sentio_tb"
+      FLASK_ENV: development
+      SECRET_KEY: ${SECRET_KEY:?Definir SECRET_KEY dans .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Definir JWT_SECRET_KEY dans .env}
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy   # attend que la base soit prête
+
+  # ── pgAdmin (interface d'administration de la base) ─────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: sentio_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@sentio.ma
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Definir PGADMIN_PASSWORD dans .env}
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin   # mémorise tes serveurs enregistrés
+    depends_on:
+      - postgres
+
+volumes:
+  sentio_data:
+    driver: local
+  pgadmin_data:
+    driver: local

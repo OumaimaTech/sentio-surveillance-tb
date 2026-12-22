@@ -1,0 +1,509 @@
+{% extends "base.html" %}
+{% block title %}Données{% endblock %}
+{% block navbar_title %}Données de la tuberculose à Tanger{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/chart-theme.js') }}"></script>
+<style>
+/* ── Score jauge ── */
+.score-circle {
+    width: 110px; height: 110px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: 'Montserrat', sans-serif; flex-shrink: 0;
+    border: 6px solid; box-shadow: 0 4px 16px rgba(0,0,0,.1);
+}
+.score-circle .val { font-size: 26px; font-weight: 700; line-height: 1; }
+.score-circle .lbl { font-size: 9px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; opacity: .75; }
+
+/* ── Barre complétude ── */
+.comp-row { margin-bottom: 13px; }
+.comp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.comp-label { font-size: 12px; font-weight: 600; color: var(--text-dark); display: flex; align-items: center; gap: 6px; }
+.comp-pct { font-size: 13px; font-weight: 700; }
+.comp-bar-wrap { background: #eef8f2; border-radius: 20px; height: 8px; overflow: hidden; }
+.comp-bar { height: 100%; border-radius: 20px; transition: width .8s cubic-bezier(.4,0,.2,1); }
+.comp-detail { font-size: 10px; color: var(--text-light); margin-top: 3px; }
+
+/* ── Carte incohérence ── */
+.inco-card {
+    background: #fff; border-radius: var(--radius); padding: 16px 20px;
+    box-shadow: var(--shadow); border-left: 4px solid;
+    display: flex; align-items: center; gap: 14px;
+}
+.inco-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+.inco-val { font-size: 22px; font-weight: 700; line-height: 1; }
+.inco-lbl { font-size: 11px; color: var(--text-mid); margin-top: 2px; }
+
+/* ── ETL ── */
+.etl-log { background: #1a2e3b; color: #7be495; font-family: monospace; font-size: 11px; padding: 14px; border-radius: 10px; height: 160px; overflow-y: auto; white-space: pre-wrap; line-height: 1.6; }
+.btn-action { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border: none; border-radius: 10px; font-size: 12px; font-weight: 700; font-family: 'Montserrat', sans-serif; cursor: pointer; transition: all .2s; }
+.btn-navy   { background: var(--navy);  color: #fff; } .btn-navy:hover  { background: var(--navy-dark); transform: translateY(-1px); }
+.btn-teal   { background: var(--teal);  color: #fff; } .btn-teal:hover  { background: #267f7e;           transform: translateY(-1px); }
+.btn-green  { background: var(--green); color: #fff; } .btn-green:hover { background: #27ae60;           transform: translateY(-1px); }
+.btn-red    { background: #e74c3c;      color: #fff; } .btn-red:hover   { background: #c0392b;           transform: translateY(-1px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fa-solid fa-table" style="color:var(--teal);margin-right:10px;"></i>Données TB Tanger</h1>
+    <p>Consulter, filtrer et exporter les cas, et importer de nouvelles données (administrateur)</p>
+</div>
+
+<!-- ══ SECTION : Aperçu des données ════════════════════════════════════ -->
+<div class="chart-card" style="margin-bottom:20px;">
+    <div class="chart-card-header">
+        <h3><i class="fa-solid fa-table" style="color:var(--navy);margin-right:6px;"></i>
+            Aperçu des données nettoyées
+            <span id="apercu-count" style="color:var(--teal);font-size:12px;margin-left:6px;"></span>
+        </h3>
+    </div>
+
+    <!-- Filtres -->
+    <div style="background:var(--input-bg);border-radius:12px;padding:16px 20px;margin-bottom:14px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;">
+            <div>
+                <label style="font-size:10px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;">Année</label>
+                <select id="aq-annee" style="width:100%;background:#fff;border:1.5px solid transparent;border-radius:8px;padding:8px 10px;font-size:12px;font-family:'Montserrat',sans-serif;outline:none;">
+                    <option value="">Toutes</option>
+                    <option value="2023">2023</option>
+                    <option value="2024">2024</option>
+                    <option value="2025">2025</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size:10px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;">Date début</label>
+                <input type="date" id="aq-deb" style="width:100%;background:#fff;border:1.5px solid transparent;border-radius:8px;padding:8px 10px;font-size:12px;font-family:'Montserrat',sans-serif;outline:none;">
+            </div>
+            <div>
+                <label style="font-size:10px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;">Date fin</label>
+                <input type="date" id="aq-fin" style="width:100%;background:#fff;border:1.5px solid transparent;border-radius:8px;padding:8px 10px;font-size:12px;font-family:'Montserrat',sans-serif;outline:none;">
+            </div>
+            <div>
+                <label style="font-size:10px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;">Commune</label>
+                <select id="aq-commune" style="width:100%;background:#fff;border:1.5px solid transparent;border-radius:8px;padding:8px 10px;font-size:12px;font-family:'Montserrat',sans-serif;outline:none;">
+                    <option value="">Toutes</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size:10px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;">Centre de santé</label>
+                <select id="aq-centre" style="width:100%;background:#fff;border:1.5px solid transparent;border-radius:8px;padding:8px 10px;font-size:12px;font-family:'Montserrat',sans-serif;outline:none;">
+                    <option value="">Tous</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size:10px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;">Type TB</label>
+                <select id="aq-maladie" style="width:100%;background:#fff;border:1.5px solid transparent;border-radius:8px;padding:8px 10px;font-size:12px;font-family:'Montserrat',sans-serif;outline:none;">
+                    <option value="">Tous</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size:10px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;">Genre</label>
+                <select id="aq-genre" style="width:100%;background:#fff;border:1.5px solid transparent;border-radius:8px;padding:8px 10px;font-size:12px;font-family:'Montserrat',sans-serif;outline:none;">
+                    <option value="">Tous</option>
+                    <option value="Masculin">Masculin</option>
+                    <option value="Féminin">Féminin</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size:10px;font-weight:700;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:4px;">Antécédent</label>
+                <select id="aq-antecedent" style="width:100%;background:#fff;border:1.5px solid transparent;border-radius:8px;padding:8px 10px;font-size:12px;font-family:'Montserrat',sans-serif;outline:none;">
+                    <option value="">Tous</option>
+                    <option value="Nouveau">Nouveau</option>
+                    <option value="Rechute">Rechute</option>
+                    <option value="Traitement après perte">Après perte de vue</option>
+                    <option value="Traitement après échec">Après échec</option>
+                    <option value="Inconnu">Inconnu</option>
+                </select>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn-action btn-teal" onclick="loadApercu()">
+                <i class="fa-solid fa-magnifying-glass"></i> Appliquer les filtres
+            </button>
+            <button onclick="resetFiltres()" style="padding:10px 16px;background:transparent;border:1.5px solid var(--border);border-radius:8px;font-size:12px;font-weight:600;font-family:'Montserrat',sans-serif;cursor:pointer;color:var(--text-mid);">
+                Réinitialiser
+            </button>
+            <div style="margin-left:auto;display:flex;gap:8px;">
+                <button class="btn-action btn-green" onclick="exportExcel()">
+                    <i class="fa-solid fa-file-excel"></i> Excel
+                </button>
+                <button class="btn-action btn-red" onclick="exportPdf()">
+                    <i class="fa-solid fa-file-pdf"></i> PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div style="overflow-x:auto;max-height:380px;overflow-y:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date diagnostic</th>
+                    <th>Commune</th>
+                    <th>Centre de santé</th>
+                    <th>Type TB</th>
+                    <th>Genre</th>
+                    <th>Tranche d'âge</th>
+                    <th>Antécédent</th>
+                </tr>
+            </thead>
+            <tbody id="apercu-table"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ══ SECTION 5 : Import ETL (admin uniquement) ════════════════════════ -->
+<div class="chart-card" id="section-etl" style="display:none;border-left:4px solid var(--navy);">
+    <div class="chart-card-header">
+        <h3><i class="fa-solid fa-gears" style="color:var(--navy);margin-right:6px;"></i>
+            Import des données (réservé à l'administrateur)
+        </h3>
+    </div>
+
+    <!-- ── Onglets import ── -->
+    <div style="display:flex;gap:8px;margin-bottom:18px;border-bottom:2px solid var(--border);padding-bottom:0;">
+        <button id="tab-upload-btn" onclick="switchImportTab('upload')"
+            style="padding:9px 18px;border:none;border-bottom:3px solid var(--teal);background:none;
+                   font-size:12px;font-weight:700;font-family:'Montserrat',sans-serif;
+                   color:var(--teal);cursor:pointer;margin-bottom:-2px;">
+            <i class="fa-solid fa-upload" style="margin-right:5px;"></i>Uploader un fichier
+        </button>
+        <button id="tab-serveur-btn" onclick="switchImportTab('serveur')"
+            style="padding:9px 18px;border:none;border-bottom:3px solid transparent;background:none;
+                   font-size:12px;font-weight:700;font-family:'Montserrat',sans-serif;
+                   color:var(--text-mid);cursor:pointer;margin-bottom:-2px;">
+            <i class="fa-solid fa-database" style="margin-right:5px;"></i>Fichier serveur
+        </button>
+    </div>
+
+    <!-- ── Tab : Upload nouveau fichier ── -->
+    <div id="tab-upload">
+        <div style="font-size:12px;color:var(--text-mid);margin-bottom:14px;">
+            Uploadez votre fichier Excel de données TB puis lancez le pipeline ETL complet.
+        </div>
+
+        <!-- Zone drag-and-drop -->
+        <div id="upload-zone"
+             ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFile(event)"
+             onclick="document.getElementById('file-input').click()"
+             style="border:2px dashed #c8dfe0;border-radius:14px;padding:32px 20px;text-align:center;
+                    cursor:pointer;transition:all .25s;background:#f8fdfc;margin-bottom:14px;">
+            <i class="fa-solid fa-cloud-arrow-up"
+               style="font-size:38px;color:#b0cfd0;margin-bottom:10px;display:block;"></i>
+            <div id="upload-label"
+                 style="font-size:13px;font-weight:600;color:var(--text-mid);">
+                Glisser-déposer ici ou <span style="color:var(--teal);text-decoration:underline;">cliquer pour sélectionner</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-light);margin-top:5px;">
+                Formats acceptés : .xlsx et .xls. Taille maximale : 50 Mo
+            </div>
+        </div>
+        <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none"
+               onchange="fileSelected(this)">
+
+        <!-- Fichier sélectionné -->
+        <div id="file-selected"
+             style="display:none;background:#eef8f2;border:1.5px solid var(--teal);border-radius:10px;
+                    padding:11px 16px;align-items:center;gap:10px;margin-bottom:14px;">
+            <i class="fa-solid fa-file-excel" style="color:#27ae60;font-size:20px;flex-shrink:0;"></i>
+            <div style="flex:1;min-width:0;">
+                <div id="file-name" style="font-size:12px;font-weight:700;color:var(--navy);
+                     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                <div id="file-size" style="font-size:11px;color:var(--text-light);margin-top:2px;"></div>
+            </div>
+            <button onclick="clearFile()"
+                style="background:none;border:none;color:var(--text-light);cursor:pointer;
+                       font-size:16px;padding:2px 6px;border-radius:4px;flex-shrink:0;"
+                title="Retirer le fichier">✕</button>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button class="btn-action btn-teal" id="btn-upload-etl"
+                    onclick="uploadEtl()" disabled
+                    style="opacity:.45;cursor:not-allowed;">
+                <i class="fa-solid fa-rocket"></i> Uploader &amp; Lancer l'ETL
+            </button>
+            <span style="font-size:11px;color:var(--text-light);display:flex;align-items:center;gap:5px;">
+                <i class="fa-solid fa-circle-info" style="color:var(--teal);"></i>
+                Téléversement et import complet (environ 2 à 5 minutes)
+            </span>
+        </div>
+    </div>
+
+    <!-- ── Tab : Fichier déjà sur le serveur ── -->
+    <div id="tab-serveur" style="display:none;">
+        <p style="font-size:12px;color:var(--text-mid);margin-bottom:14px;">
+            Reimporte les données depuis <strong style="color:var(--navy)">data/donnees_tb.xlsx</strong>
+            déjà présent sur le serveur.
+            Cette opération <strong>efface et reimporte</strong> toutes les données.
+        </p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button class="btn-action btn-navy" id="btn-etl" onclick="lancerETL()">
+                <i class="fa-solid fa-play"></i> Lancer l'ETL
+            </button>
+            <span style="font-size:11px;color:var(--text-light);display:flex;align-items:center;gap:5px;">
+                <i class="fa-solid fa-circle-info" style="color:var(--teal);"></i>
+                Durée estimée : 2 à 5 minutes
+            </span>
+        </div>
+    </div>
+
+    <!-- ── Log terminal ── -->
+    <div style="margin-top:16px;">
+        <div style="font-size:11px;font-weight:700;color:var(--text-mid);text-transform:uppercase;
+                    letter-spacing:.5px;margin-bottom:6px;">
+            <i class="fa-solid fa-terminal" style="color:var(--teal);margin-right:5px;"></i>Journal d'exécution
+        </div>
+        <div class="etl-log" id="etl-log">En attente du lancement…</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const NAVY = '#1A3C6E', TEAL = '#329D9C', GREEN = '#2ECC71', ORANGE = '#f39c12', RED = '#e74c3c';
+
+// ── Afficher ETL seulement pour admin ─────────────────────────────────────────
+api('/auth/me').then(u => {
+    if (u.role === 'admin')
+        document.getElementById('section-etl').style.display = 'block';
+}).catch(() => {});
+
+// ── Aperçu données ────────────────────────────────────────────────────────────
+async function initFiltres() {
+    try {
+        const [f, quartiers] = await Promise.all([
+            api('/api/qualite/filtres'),
+            api('/api/stats/quartiers'),
+        ]);
+        const sc = document.getElementById('aq-centre');
+        const sm = document.getElementById('aq-maladie');
+        const sq = document.getElementById('aq-commune');
+        f.centres.forEach(c  => sc.innerHTML += `<option value="${c}">${c}</option>`);
+        f.maladies.forEach(m => sm.innerHTML += `<option value="${m}">${m}</option>`);
+        quartiers.forEach(q  => sq.innerHTML += `<option value="${q}">${q}</option>`);
+    } catch(e) {}
+}
+
+function resetFiltres() {
+    ['aq-annee','aq-deb','aq-fin','aq-commune','aq-centre','aq-maladie','aq-genre','aq-antecedent']
+        .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+    loadApercu();
+}
+
+async function loadApercu() {
+    const tbody = document.getElementById('apercu-table');
+    const cnt   = document.getElementById('apercu-count');
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:16px"><div class="loading"><div class="spinner"></div></div></td></tr>';
+
+    try {
+        const qs   = new URLSearchParams({
+            annee:      document.getElementById('aq-annee').value,
+            date_deb:   document.getElementById('aq-deb').value,
+            date_fin:   document.getElementById('aq-fin').value,
+            commune:    document.getElementById('aq-commune').value,
+            centre:     document.getElementById('aq-centre').value,
+            maladie:    document.getElementById('aq-maladie').value,
+            genre:      document.getElementById('aq-genre').value,
+            antecedent: document.getElementById('aq-antecedent').value,
+            limit: 300
+        }).toString();
+        const rows = await api('/api/qualite/apercu?' + qs);
+        cnt.textContent = `(${rows.length} lignes)`;
+
+        const typeColor = t =>
+            t?.includes('Extra') ? `color:${TEAL};` :
+            t?.includes('et ex') ? `color:${GREEN};` : `color:${NAVY};`;
+
+        tbody.innerHTML = rows.length ? rows.map(r => `
+            <tr>
+                <td>${r.date || '—'}</td>
+                <td>${r.commune || '—'}</td>
+                <td style="font-size:11px;color:var(--text-mid);">${r.centre || '—'}</td>
+                <td style="font-weight:600;${typeColor(r.maladie)}">${r.maladie || '—'}</td>
+                <td>${r.genre || '—'}</td>
+                <td>${r.tranche_age || '—'}</td>
+                <td style="font-size:11px;">${r.antecedent || '—'}</td>
+            </tr>`).join('')
+            : '<tr><td colspan="7" style="text-align:center;color:var(--text-light);padding:20px;">Aucun résultat</td></tr>';
+
+    } catch(e) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:#e74c3c;padding:12px">${e.message}</td></tr>`;
+    }
+}
+
+// ── Onglets import ────────────────────────────────────────────────────────────
+function switchImportTab(tab) {
+    const isUpload = tab === 'upload';
+    document.getElementById('tab-upload').style.display   = isUpload ? '' : 'none';
+    document.getElementById('tab-serveur').style.display  = isUpload ? 'none' : '';
+    document.getElementById('tab-upload-btn').style.borderBottomColor  = isUpload ? 'var(--teal)' : 'transparent';
+    document.getElementById('tab-upload-btn').style.color  = isUpload ? 'var(--teal)' : 'var(--text-mid)';
+    document.getElementById('tab-serveur-btn').style.borderBottomColor = isUpload ? 'transparent' : 'var(--teal)';
+    document.getElementById('tab-serveur-btn').style.color = isUpload ? 'var(--text-mid)' : 'var(--teal)';
+}
+
+// ── Drag-and-drop ─────────────────────────────────────────────────────────────
+function dragOver(e) {
+    e.preventDefault();
+    const z = document.getElementById('upload-zone');
+    z.style.borderColor = 'var(--teal)';
+    z.style.background  = 'rgba(50,157,156,.07)';
+}
+function dragLeave(e) {
+    const z = document.getElementById('upload-zone');
+    z.style.borderColor = '#c8dfe0';
+    z.style.background  = '#f8fdfc';
+}
+function dropFile(e) {
+    e.preventDefault();
+    dragLeave(e);
+    if (e.dataTransfer.files.length > 0) setFile(e.dataTransfer.files[0]);
+}
+function fileSelected(input) {
+    if (input.files.length > 0) setFile(input.files[0]);
+}
+function setFile(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!['xlsx','xls'].includes(ext)) {
+        alert('Format non supporté : utilisez .xlsx ou .xls');
+        return;
+    }
+    window._uploadFile = file;
+    document.getElementById('file-name').textContent  = file.name;
+    document.getElementById('file-size').textContent  = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+    document.getElementById('file-selected').style.display = 'flex';
+    document.getElementById('upload-label').innerHTML =
+        '<span style="color:var(--teal)">✓</span> Fichier sélectionné, cliquer pour changer';
+    const btn = document.getElementById('btn-upload-etl');
+    btn.disabled = false; btn.style.opacity = '1'; btn.style.cursor = 'pointer';
+}
+function clearFile() {
+    window._uploadFile = null;
+    document.getElementById('file-input').value = '';
+    document.getElementById('file-selected').style.display = 'none';
+    document.getElementById('upload-label').innerHTML =
+        'Glisser-déposer ici ou <span style="color:var(--teal);text-decoration:underline;">cliquer pour sélectionner</span>';
+    const btn = document.getElementById('btn-upload-etl');
+    btn.disabled = true; btn.style.opacity = '.45'; btn.style.cursor = 'not-allowed';
+}
+
+// ── Upload + ETL ──────────────────────────────────────────────────────────────
+async function uploadEtl() {
+    if (!window._uploadFile) return;
+    const log = document.getElementById('etl-log');
+    const btn = document.getElementById('btn-upload-etl');
+    const origHtml = btn.innerHTML;
+
+    btn.disabled = true; btn.style.opacity = '.7';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Upload en cours…';
+    log.textContent = `Upload du fichier "${window._uploadFile.name}"...\n`;
+
+    try {
+        const formData = new FormData();
+        formData.append('fichier', window._uploadFile);
+
+        const token = localStorage.getItem('sentio_token');
+        const res = await fetch('/api/qualite/upload-etl', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token },
+            body: formData,
+        });
+
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `Erreur ${res.status}`);
+        }
+
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ETL en cours…';
+        const r = await res.json();
+        log.textContent  = `[OK] Fichier "${r.fichier}" uploadé avec succès.\n\n`;
+        log.textContent += (r.stdout || '');
+        if (r.stderr) log.textContent += '\n[!] ' + r.stderr;
+        log.textContent += r.status === 'success'
+            ? '\n\n[OK] Import ETL terminé avec succès.'
+            : '\n\n[ERREUR] Échec de l\'import.';
+        log.scrollTop = log.scrollHeight;
+
+        if (r.status === 'success') { clearFile(); loadApercu(); }
+    } catch(e) {
+        log.textContent = '[ERREUR] ' + e.message;
+    } finally {
+        btn.disabled = false; btn.style.opacity = '1';
+        btn.innerHTML = origHtml;
+    }
+}
+
+// ── ETL ───────────────────────────────────────────────────────────────────────
+async function lancerETL() {
+    const log = document.getElementById('etl-log');
+    const btn = document.getElementById('btn-etl');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Import en cours…';
+    log.textContent = 'Lancement du pipeline ETL...\n';
+    try {
+        const r = await api('/api/qualite/etl/lancer', { method: 'POST' });
+        log.textContent = (r.stdout || '') + (r.stderr ? '\n[!] ' + r.stderr : '');
+        log.textContent += r.status === 'success' ? '\n\n[OK] Import terminé avec succès.' : '\n\n[ERREUR] Échec de l\'import.';
+        if (r.status === 'success') { loadApercu(); }
+    } catch(e) {
+        log.textContent = '[ERREUR] ' + e.message;
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Lancer l\'ETL';
+    }
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+async function telechargerQualite(format) {
+    // Récupérer exactement les mêmes filtres que le tableau affiché
+    const qs = new URLSearchParams({
+        annee:      document.getElementById('aq-annee').value,
+        date_deb:   document.getElementById('aq-deb').value,
+        date_fin:   document.getElementById('aq-fin').value,
+        commune:    document.getElementById('aq-commune').value,
+        centre:     document.getElementById('aq-centre').value,
+        maladie:    document.getElementById('aq-maladie').value,
+        genre:      document.getElementById('aq-genre').value,
+        antecedent: document.getElementById('aq-antecedent').value,
+    }).toString();
+
+    // Désactiver le bouton pendant l'export
+    const btnId = format === 'pdf' ? '[onclick="exportPdf()"]' : '[onclick="exportExcel()"]';
+    const btn   = document.querySelector(btnId);
+    const orig  = btn?.innerHTML;
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+
+    try {
+        const token = localStorage.getItem('sentio_token');
+        const res   = await fetch(`/api/qualite/export/${format}?${qs}`, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `Erreur ${res.status}`);
+        }
+        const blob = await res.blob();
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href     = url;
+        a.download = `qualite_TB_${new Date().toISOString().split('T')[0]}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
+        document.body.appendChild(a); a.click();
+        document.body.removeChild(a); URL.revokeObjectURL(url);
+    } catch(e) {
+        alert('Erreur export : ' + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+    }
+}
+
+function exportExcel() { telechargerQualite('excel'); }
+function exportPdf()   { telechargerQualite('pdf');   }
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+initFiltres();
+loadApercu();
+</script>
+{% endblock %}

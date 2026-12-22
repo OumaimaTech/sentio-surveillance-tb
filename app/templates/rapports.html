@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}Rapports{% endblock %}
+{% block navbar_title %}Rapports épidémiologiques{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/chart-theme.js') }}"></script>
+<style>
+.rapport-card { background:#fff; border-radius:var(--radius); padding:24px; box-shadow:var(--shadow); margin-bottom:16px; }
+.rapport-type-btn {
+    display:inline-flex; align-items:center; gap:8px; padding:12px 22px;
+    border:2px solid transparent; border-radius:12px; font-size:13px; font-weight:700;
+    font-family:'Montserrat',sans-serif; cursor:pointer; transition:all .2s;
+    background:var(--input-bg); color:var(--text-mid);
+}
+.rapport-type-btn.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+.rapport-type-btn:hover:not(.active) { border-color:var(--teal); color:var(--teal); }
+.export-btn {
+    display:inline-flex; align-items:center; gap:8px; padding:10px 22px;
+    border:none; border-radius:10px; font-size:12px; font-weight:700;
+    font-family:'Montserrat',sans-serif; cursor:pointer; transition:all .2s;
+}
+.export-pdf   { background:#e74c3c; color:#fff; }
+.export-excel { background:#27ae60; color:#fff; }
+.export-pdf:hover   { background:#c0392b; transform:translateY(-1px); }
+.export-excel:hover { background:#229954; transform:translateY(-1px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="fa-solid fa-file-pdf" style="color:var(--teal);margin-right:10px;"></i>Rapports épidémiologiques</h1>
+    <p>Générez et exportez des rapports hebdomadaires, mensuels ou par période personnalisée</p>
+</div>
+
+<div class="rapport-card">
+    <h3 style="color:var(--navy);margin-bottom:16px;font-size:15px;">
+        <i class="fa-solid fa-sliders" style="color:var(--teal);margin-right:8px;"></i>Paramètres du rapport
+    </h3>
+
+    <!-- Type -->
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
+        <button class="rapport-type-btn active" id="btn-hebdo"   onclick="setType('hebdomadaire',this)">
+            <i class="fa-solid fa-calendar-week"></i> Hebdomadaire
+        </button>
+        <button class="rapport-type-btn" id="btn-mensuel" onclick="setType('mensuel',this)">
+            <i class="fa-solid fa-calendar-days"></i> Mensuel
+        </button>
+        <button class="rapport-type-btn" id="btn-alerte"  onclick="setType('alerte',this)">
+            <i class="fa-solid fa-bell"></i> Rapport d'alerte
+        </button>
+        <button class="rapport-type-btn" id="btn-custom"  onclick="setType('custom',this)">
+            <i class="fa-solid fa-calendar-range"></i> Période personnalisée
+        </button>
+    </div>
+
+    <!-- Période personnalisée -->
+    <div id="custom-periode" style="display:none;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px;" class="filter-bar">
+        <label>Période</label>
+        <div><label>Du</label><input type="date" id="r-deb"></div>
+        <div><label>Au</label><input type="date" id="r-fin"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <button class="btn-action btn-navy" onclick="genererRapport()" style="padding:11px 24px;font-size:13px;">
+            <i class="fa-solid fa-chart-bar"></i> Générer le rapport
+        </button>
+        <div id="export-btns" style="display:none;gap:10px;display:flex;">
+            <button class="export-btn export-pdf" onclick="exportPdf()">
+                <i class="fa-solid fa-file-pdf"></i> Exporter PDF
+            </button>
+            <button class="export-btn export-excel" onclick="exportExcel()">
+                <i class="fa-solid fa-file-excel"></i> Exporter Excel
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Résumé rapport -->
+<div id="rapport-container" style="display:none;">
+    <div class="kpi-grid" id="kpi-rapport"></div>
+
+    <div class="charts-grid">
+        <div class="chart-card">
+            <div class="chart-card-header">
+                <h3><i class="fa-solid fa-map-pin" style="color:var(--navy);margin-right:6px;"></i>Top communes</h3>
+                <span id="rapport-periode-label" style="font-size:11px;color:var(--text-light);"></span>
+            </div>
+            <div class="chart-wrapper tall"><canvas id="chart-rapport-communes"></canvas></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-card-header"><h3><i class="fa-solid fa-lungs" style="color:var(--teal);margin-right:6px;"></i>Types de maladie</h3></div>
+            <div class="chart-wrapper tall"><canvas id="chart-rapport-maladies"></canvas></div>
+        </div>
+    </div>
+
+    <div class="table-card">
+        <div class="chart-card-header">
+            <h3><i class="fa-solid fa-hospital" style="color:var(--navy);margin-right:6px;"></i>Centres de santé</h3>
+        </div>
+        <table>
+            <thead><tr><th>Centre</th><th>Type</th><th>Nb Cas</th></tr></thead>
+            <tbody id="table-rapport-centres"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentType = 'hebdomadaire';
+let chartCommunes = null, chartMaladies = null;
+
+function setType(type, btn) {
+    currentType = type;
+    document.querySelectorAll('.rapport-type-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('custom-periode').style.display = type === 'custom' ? 'flex' : 'none';
+}
+
+async function genererRapport() {
+    const container = document.getElementById('rapport-container');
+    const kpis      = document.getElementById('kpi-rapport');
+
+    kpis.innerHTML = '<div class="loading"><div class="spinner"></div> Génération du rapport…</div>';
+    container.style.display = 'block';
+
+    try {
+        const qs = new URLSearchParams({
+            type:       currentType === 'custom' || currentType === 'alerte' ? 'custom' : currentType,
+            date_debut: document.getElementById('r-deb').value,
+            date_fin:   document.getElementById('r-fin').value,
+        }).toString();
+
+        const d = await api('/api/rapports/data?' + qs);
+
+        document.getElementById('rapport-periode-label').textContent = `${d.periode.debut} → ${d.periode.fin}`;
+        document.getElementById('export-btns').style.display = 'flex';
+
+        const r = d.resume;
+        kpis.innerHTML = `
+            <div class="kpi-card navy">
+                <div class="kpi-icon"><i class="fa-solid fa-file-medical"></i></div>
+                <div class="kpi-info"><div class="kpi-value">${(r.total||0).toLocaleString('fr-FR')}</div><div class="kpi-label">Total cas</div></div>
+            </div>
+            <div class="kpi-card teal">
+                <div class="kpi-icon"><i class="fa-solid fa-mars"></i></div>
+                <div class="kpi-info"><div class="kpi-value">${r.masculin||0}</div><div class="kpi-label">Cas masculins</div></div>
+            </div>
+            <div class="kpi-card green">
+                <div class="kpi-icon"><i class="fa-solid fa-venus"></i></div>
+                <div class="kpi-info"><div class="kpi-value">${r.feminin||0}</div><div class="kpi-label">Cas féminins</div></div>
+            </div>
+        `;
+
+        // Graphique communes
+        if (chartCommunes) chartCommunes.destroy();
+        chartCommunes = new Chart(document.getElementById('chart-rapport-communes'), {
+            type: 'bar',
+            data: {
+                labels: d.communes.map(c => c.commune),
+                datasets: [{ label:'Cas', data: d.communes.map(c=>c.nb_cas), backgroundColor:'#1A3C6E99', borderRadius:6 }]
+            },
+            options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{ticks:{font:{family:'Montserrat',size:10},maxRotation:30}}, y:{beginAtZero:true} } }
+        });
+
+        // Graphique maladies
+        if (chartMaladies) chartMaladies.destroy();
+        chartMaladies = new Chart(document.getElementById('chart-rapport-maladies'), {
+            type: 'doughnut',
+            data: {
+                labels: d.maladies.map(m=>m.site_maladie),
+                datasets: [{ data: d.maladies.map(m=>m.nb_cas), backgroundColor:['#1A3C6E','#329D9C','#2ECC71','#f39c12'], borderWidth:0 }]
+            },
+            options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{font:{family:'Montserrat',size:11}}}} }
+        });
+
+        // Tableau centres
+        document.getElementById('table-rapport-centres').innerHTML = d.centres.map(c => `
+            <tr><td><strong>${c.nom_centre}</strong></td><td>${c.type_centre}</td><td>${c.nb_cas}</td></tr>`).join('');
+
+    } catch(e) {
+        kpis.innerHTML = `<div class="empty-state"><i class="fa-solid fa-circle-exclamation"></i><p>${e.message}</p></div>`;
+    }
+}
+
+// ── Téléchargement avec JWT (fetch + blob) ────────────────────────────────────
+async function telecharger(format) {
+    const btn = format === 'pdf'
+        ? document.querySelector('.export-pdf')
+        : document.querySelector('.export-excel');
+
+    const origHtml = btn.innerHTML;
+    btn.disabled  = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Génération…`;
+
+    const qs = new URLSearchParams({
+        type:       currentType === 'custom' ? 'custom' : currentType,
+        date_debut: document.getElementById('r-deb').value,
+        date_fin:   document.getElementById('r-fin').value,
+    }).toString();
+
+    try {
+        const token = localStorage.getItem('sentio_token');
+        const res   = await fetch(`/api/rapports/export/${format}?${qs}`, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `Erreur ${res.status}`);
+        }
+
+        // Créer un blob et déclencher le téléchargement
+        const blob     = await res.blob();
+        const url      = URL.createObjectURL(blob);
+        const a        = document.createElement('a');
+        const deb      = document.getElementById('r-deb').value || 'rapport';
+        const fin      = document.getElementById('r-fin').value || '';
+        a.href         = url;
+        a.download     = `rapport_TB_${currentType}_${deb}${fin ? '_au_'+fin : ''}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+    } catch(e) {
+        alert('Erreur export : ' + e.message);
+    } finally {
+        btn.disabled  = false;
+        btn.innerHTML = origHtml;
+    }
+}
+
+function exportPdf()   { telecharger('pdf');   }
+function exportExcel() { telecharger('excel'); }
+
+// Définir dates par défaut
+const today = new Date();
+document.getElementById('r-fin').value = today.toISOString().split('T')[0];
+const debut = new Date(today); debut.setDate(debut.getDate() - 7);
+document.getElementById('r-deb').value = debut.toISOString().split('T')[0];
+</script>
+{% endblock %}

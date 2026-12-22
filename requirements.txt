@@ -1,0 +1,39 @@
+# Base de données
+psycopg2-binary==2.9.9
+SQLAlchemy==2.0.30
+Flask-SQLAlchemy==3.1.1
+
+# ETL & Data
+pandas==2.2.2
+numpy==1.26.4
+openpyxl==3.1.2
+
+# Flask & Auth
+Flask==3.0.3
+Flask-JWT-Extended==4.6.0
+Werkzeug==3.0.3
+python-dotenv==1.0.1
+
+# Profiling & Stats
+ydata-profiling==4.8.3
+scipy==1.13.1
+matplotlib==3.8.4
+statsmodels==0.14.2
+
+# Anomalie & ML
+scikit-learn==1.5.0
+
+# Prédiction
+prophet==1.1.5
+xgboost==2.0.3
+
+# Géospatial
+geopandas==0.14.4
+folium==0.16.0
+shapely==2.0.4
+
+# Export
+reportlab==4.2.0
+
+# Serveur de production (déploiement)
+gunicorn==22.0.0

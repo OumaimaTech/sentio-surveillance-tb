@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentio {% block title %}Tableau de bord{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>(function(){var t=localStorage.getItem('sentio_theme')||'light';document.documentElement.setAttribute('data-theme',t);})();</script>
+    {% block head %}{% endblock %}
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<!-- ── Sidebar ── -->
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <div class="sidebar-logo-inner">
+            <img src="{{ url_for('static', filename='logo_sentio.png') }}"
+                 alt="Sentio Logo" class="sidebar-img-logo">
+            <div class="sidebar-logo-text">
+                <p>Surveillance de la tuberculose à Tanger</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation dynamique selon le rôle — remplie par JS -->
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+    <div class="sidebar-footer">
+        <!-- Badge rôle -->
+        <div id="role-banner" style="display:none;margin-bottom:10px;padding:6px 12px;border-radius:8px;
+             font-size:10px;font-weight:700;text-align:center;letter-spacing:.5px;text-transform:uppercase;">
+        </div>
+        <div class="sidebar-user" onclick="openProfil()" title="Modifier mon profil" style="cursor:pointer;">
+            <div class="user-avatar" id="user-avatar">?</div>
+            <div class="user-info">
+                <div class="user-name" id="user-name">Chargement…</div>
+                <div class="user-role" id="user-role"></div>
+            </div>
+            <button class="btn-logout" onclick="event.stopPropagation();logout()" title="Déconnexion">
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </button>
+        </div>
+        <div style="font-size:9px;color:rgba(255,255,255,.3);text-align:center;margin-top:6px;letter-spacing:.5px;">
+            <i class="fa-solid fa-pen-to-square" style="margin-right:3px;"></i>Cliquer pour modifier le profil
+        </div>
+    </div>
+
+    <!-- Modal Profil -->
+    <div id="modal-profil" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;
+         display:none;align-items:center;justify-content:center;">
+        <div style="background:#fff;border-radius:20px;padding:32px;width:400px;max-width:95vw;
+                    box-shadow:0 20px 60px rgba(0,0,0,.25);font-family:'Montserrat',sans-serif;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+                <h2 style="font-size:17px;font-weight:700;color:#1A3C6E;">
+                    <i class="fa-solid fa-user-pen" style="color:#329D9C;margin-right:8px;"></i>Mon profil
+                </h2>
+                <button onclick="closeProfil()" style="background:none;border:none;font-size:18px;
+                        color:#9ab5a8;cursor:pointer;">✕</button>
+            </div>
+
+            <div id="profil-msg" style="display:none;padding:8px 12px;border-radius:8px;font-size:12px;
+                 font-weight:600;margin-bottom:14px;"></div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+                <div>
+                    <label style="font-size:11px;font-weight:700;color:#4a6070;text-transform:uppercase;letter-spacing:.5px;">Nom complet</label>
+                    <input id="p-nom" type="text" placeholder="Votre nom complet"
+                           style="width:100%;margin-top:5px;background:#eef8f2;border:1.5px solid transparent;
+                                  border-radius:8px;padding:10px 14px;font-size:13px;font-family:'Montserrat',sans-serif;
+                                  outline:none;transition:border-color .2s;"
+                           onfocus="this.style.borderColor='#329D9C'" onblur="this.style.borderColor='transparent'">
+                </div>
+                <div>
+                    <label style="font-size:11px;font-weight:700;color:#4a6070;text-transform:uppercase;letter-spacing:.5px;">Nom d'utilisateur</label>
+                    <input id="p-username" type="text" placeholder="Nom d'utilisateur"
+                           style="width:100%;margin-top:5px;background:#eef8f2;border:1.5px solid transparent;
+                                  border-radius:8px;padding:10px 14px;font-size:13px;font-family:'Montserrat',sans-serif;
+                                  outline:none;transition:border-color .2s;"
+                           onfocus="this.style.borderColor='#329D9C'" onblur="this.style.borderColor='transparent'">
+                </div>
+                <div>
+                    <label style="font-size:11px;font-weight:700;color:#4a6070;text-transform:uppercase;letter-spacing:.5px;">Email @sentio.ma</label>
+                    <input id="p-email" type="email" placeholder="prenom.nom@sentio.ma"
+                           style="width:100%;margin-top:5px;background:#eef8f2;border:1.5px solid transparent;
+                                  border-radius:8px;padding:10px 14px;font-size:13px;font-family:'Montserrat',sans-serif;
+                                  outline:none;transition:border-color .2s;"
+                           onfocus="this.style.borderColor='#329D9C'" onblur="this.style.borderColor='transparent'">
+                </div>
+                <div>
+                    <label style="font-size:11px;font-weight:700;color:#4a6070;text-transform:uppercase;letter-spacing:.5px;">Nouveau mot de passe (laisser vide = inchangé)</label>
+                    <input id="p-password" type="password" placeholder="••••••"
+                           style="width:100%;margin-top:5px;background:#eef8f2;border:1.5px solid transparent;
+                                  border-radius:8px;padding:10px 14px;font-size:13px;font-family:'Montserrat',sans-serif;
+                                  outline:none;transition:border-color .2s;"
+                           onfocus="this.style.borderColor='#329D9C'" onblur="this.style.borderColor='transparent'">
+                </div>
+            </div>
+
+            <div style="display:flex;gap:10px;margin-top:20px;">
+                <button onclick="saveProfil()" style="flex:1;background:#1A3C6E;color:#fff;border:none;border-radius:10px;
+                        padding:12px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Montserrat',sans-serif;
+                        transition:background .2s;" onmouseover="this.style.background='#12284d'" onmouseout="this.style.background='#1A3C6E'">
+                    <i class="fa-solid fa-floppy-disk" style="margin-right:6px;"></i>Enregistrer
+                </button>
+                <button onclick="closeProfil()" style="padding:12px 20px;background:#eef8f2;color:#4a6070;border:none;
+                        border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Montserrat',sans-serif;">
+                    Annuler
+                </button>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- ── Main ── -->
+<div class="main">
+    <header class="navbar">
+        <div class="navbar-title">{% block navbar_title %}SENTIO{% endblock %}</div>
+        <span class="navbar-badge">Tuberculose à Tanger, de 2023 à 2025</span>
+        <button id="theme-toggle" class="theme-toggle" onclick="toggleTheme()"
+                title="Basculer thème clair / sombre" aria-label="Basculer le thème">
+            <i class="fa-solid fa-moon"></i>
+        </button>
+        <span class="navbar-date" id="current-date"></span>
+    </header>
+
+    <main class="content">
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+<!-- ── Scripts communs ── -->
+<script src="{{ url_for('static', filename='js/api.js') }}"></script>
+<script>
+    // ── Thème clair / sombre ──────────────────────────────────────────────────
+    function updateThemeIcon(t) {
+        const i = document.querySelector('#theme-toggle i');
+        if (i) i.className = (t === 'dark') ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+    }
+    function toggleTheme() {
+        const cur  = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('sentio_theme', next);
+        updateThemeIcon(next);
+        if (window.refreshChartsTheme) window.refreshChartsTheme();
+    }
+    updateThemeIcon(document.documentElement.getAttribute('data-theme'));
+
+    // Date du jour
+    document.getElementById('current-date').textContent =
+        new Date().toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+
+    // ── Navigation selon le rôle ─────────────────────────────────────────────
+    const PAGE = '{{ page }}';
+
+    const NAV_DOCTOR = `
+        <div class="nav-section">Principal</div>
+        <a href="/dashboard" class="nav-link ${PAGE==='dashboard'?'active':''}">
+            <i class="fa-solid fa-chart-line"></i> Tableau de bord
+        </a>
+        <a href="/qualite" class="nav-link ${PAGE==='qualite'?'active':''}">
+            <i class="fa-solid fa-table"></i> Données
+        </a>
+        <div class="nav-section">Surveillance</div>
+        <a href="/anomalies" class="nav-link ${PAGE==='anomalies'?'active':''}">
+            <i class="fa-solid fa-triangle-exclamation"></i> Mois inhabituels
+        </a>
+        <a href="/predictions" class="nav-link ${PAGE==='predictions'?'active':''}">
+            <i class="fa-solid fa-chart-line"></i> Prévision des cas
+        </a>
+        <div class="nav-section">Géospatial</div>
+        <a href="/map" class="nav-link ${PAGE==='map'?'active':''}">
+            <i class="fa-solid fa-map-location-dot"></i> Carte spatiale
+        </a>
+        <div class="nav-section">Exports</div>
+        <a href="/rapports" class="nav-link ${PAGE==='rapports'?'active':''}">
+            <i class="fa-solid fa-file-pdf"></i> Rapports &amp; Exports
+        </a>`;
+
+    const NAV_ADMIN = `
+        <div class="nav-section">Vue d'ensemble</div>
+        <a href="/dashboard" class="nav-link ${PAGE==='dashboard'?'active':''}">
+            <i class="fa-solid fa-chart-line"></i> Tableau de bord
+        </a>
+        <div class="nav-section">Données</div>
+        <a href="/qualite" class="nav-link ${PAGE==='qualite'?'active':''}">
+            <i class="fa-solid fa-table"></i> Données &amp; Import
+        </a>
+        <div class="nav-section">Surveillance</div>
+        <a href="/anomalies" class="nav-link ${PAGE==='anomalies'?'active':''}">
+            <i class="fa-solid fa-triangle-exclamation"></i> Mois inhabituels
+        </a>
+        <a href="/predictions" class="nav-link ${PAGE==='predictions'?'active':''}">
+            <i class="fa-solid fa-chart-line"></i> Prévision des cas
+        </a>
+        <div class="nav-section">Géospatial</div>
+        <a href="/map" class="nav-link ${PAGE==='map'?'active':''}">
+            <i class="fa-solid fa-map-location-dot"></i> Carte spatiale
+        </a>
+        <div class="nav-section">Exports</div>
+        <a href="/rapports" class="nav-link ${PAGE==='rapports'?'active':''}">
+            <i class="fa-solid fa-file-pdf"></i> Rapports &amp; Exports
+        </a>
+        <div class="nav-section" style="color:rgba(231,76,60,.7);margin-top:8px;">
+            <i class="fa-solid fa-shield-halved" style="margin-right:4px;"></i>Administration
+        </div>
+        <a href="/admin" class="nav-link ${PAGE==='admin'?'active':''}"
+           style="${PAGE==='admin'?'':''}border-left-color:rgba(231,76,60,.5);">
+            <i class="fa-solid fa-users-gear" style="color:rgba(231,76,60,.8);"></i>
+            Gestion utilisateurs
+        </a>`;
+
+    const ROLE_LABELS = {
+        admin:   { label:'Administrateur', short:'ADMIN',   color:'rgba(231,76,60,.85)', bg:'rgba(231,76,60,.18)' },
+        docteur: { label:'Docteur',        short:'DOCTEUR', color:'rgba(50,157,156,.9)', bg:'rgba(50,157,156,.18)' },
+    };
+
+    // ── Chargement utilisateur ────────────────────────────────────────────────
+    let _currentUser = null;
+    (function loadUser() {
+        const token = localStorage.getItem('sentio_token');
+        if (!token) { window.location.href = '/login'; return; }
+        api('/auth/me').then(u => {
+            _currentUser = u;
+            const displayName = u.nom_complet || u.username || '—';
+            const rl = ROLE_LABELS[u.role] || { label: u.role, short: u.role.toUpperCase(), color:'rgba(255,255,255,.7)', bg:'rgba(255,255,255,.12)' };
+
+            document.getElementById('user-name').textContent   = displayName;
+            document.getElementById('user-role').textContent   = rl.label;
+            document.getElementById('user-avatar').textContent = displayName[0].toUpperCase();
+
+            // Badge rôle dans le footer
+            const banner = document.getElementById('role-banner');
+            banner.style.display = '';
+            banner.style.background = rl.bg;
+            banner.style.color = rl.color;
+            banner.innerHTML = `<i class="fa-solid ${u.role==='admin'?'fa-shield-halved':'fa-stethoscope'}" style="margin-right:5px;"></i>${rl.short}`;
+
+            // Navigation adaptée au rôle
+            document.getElementById('sidebar-nav').innerHTML = (u.role === 'admin') ? NAV_ADMIN : NAV_DOCTOR;
+
+        }).catch(() => logout());
+    })();
+
+    // ── Modal profil ─────────────────────────────────────────────────────────
+    function openProfil() {
+        const modal = document.getElementById('modal-profil');
+        modal.style.display = 'flex';
+        if (_currentUser) {
+            document.getElementById('p-nom').value      = _currentUser.nom_complet || '';
+            document.getElementById('p-username').value = _currentUser.username    || '';
+            document.getElementById('p-email').value    = _currentUser.email       || '';
+            document.getElementById('p-password').value = '';
+        }
+        document.getElementById('profil-msg').style.display = 'none';
+    }
+
+    function closeProfil() {
+        document.getElementById('modal-profil').style.display = 'none';
+    }
+
+    // Fermer en cliquant dehors
+    document.getElementById('modal-profil').addEventListener('click', function(e) {
+        if (e.target === this) closeProfil();
+    });
+
+    async function saveProfil() {
+        const msg      = document.getElementById('profil-msg');
+        const payload  = {
+            nom_complet: document.getElementById('p-nom').value.trim(),
+            username:    document.getElementById('p-username').value.trim(),
+            email:       document.getElementById('p-email').value.trim(),
+        };
+        const pwd = document.getElementById('p-password').value;
+        if (pwd) payload.password = pwd;
+
+        msg.style.display = 'none';
+
+        try {
+            const r = await api('/auth/me', { method:'PATCH', body: JSON.stringify(payload) });
+            _currentUser = r.user;
+            const displayName = r.user.nom_complet || r.user.username;
+            document.getElementById('user-name').textContent   = displayName;
+            document.getElementById('user-avatar').textContent = displayName[0].toUpperCase();
+
+            msg.style.background = 'rgba(46,204,113,.12)';
+            msg.style.color      = '#27ae60';
+            msg.textContent      = '✓ Profil mis à jour avec succès';
+            msg.style.display    = 'block';
+            setTimeout(closeProfil, 1500);
+        } catch(e) {
+            msg.style.background = 'rgba(231,76,60,.1)';
+            msg.style.color      = '#e74c3c';
+            msg.textContent      = e.message;
+            msg.style.display    = 'block';
+        }
+    }
+
+    // Canvas animé (même style qu'Oumaima)
+    (function() {
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        resize();
+        window.addEventListener('resize', resize);
+        const COLORS = ['#329D9C','#2ECC71','#1A3C6E','#56C596'];
+        const nodes = Array.from({length: 20}, () => ({
+            x: Math.random()*window.innerWidth, y: Math.random()*window.innerHeight,
+            r: 2+Math.random()*3, vx: (Math.random()-.5)*.3, vy: (Math.random()-.5)*.3,
+            color: COLORS[Math.floor(Math.random()*COLORS.length)],
+            alpha: 0.08+Math.random()*0.12,
+        }));
+        function draw() {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            nodes.forEach(n => {
+                ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
+                ctx.fillStyle = n.color+Math.round(n.alpha*255).toString(16).padStart(2,'0');
+                ctx.fill(); n.x+=n.vx; n.y+=n.vy;
+                if(n.x<0||n.x>canvas.width) n.vx*=-1;
+                if(n.y<0||n.y>canvas.height) n.vy*=-1;
+            });
+            requestAnimationFrame(draw);
+        }
+        draw();
+    })();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
