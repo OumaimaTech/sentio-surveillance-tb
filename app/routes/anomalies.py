@@ -265,7 +265,7 @@ def export_pdf():
         stl  = getSampleStyleSheet()
         T    = lambda name, **kw: ParagraphStyle(name, parent=stl["Normal"], **kw)
 
-        title_s = T("ti", textColor=NAVY_C, fontSize=16, fontName="Helvetica-Bold", spaceAfter=4)
+        title_s = T("ti", textColor=NAVY_C, fontSize=16, leading=20, fontName="Helvetica-Bold", spaceAfter=4)
         sub_s   = T("su", textColor=TEAL_C, fontSize=10, spaceAfter=10)
         head_s  = T("he", textColor=NAVY_C, fontSize=12, fontName="Helvetica-Bold",
                     spaceBefore=12, spaceAfter=6)

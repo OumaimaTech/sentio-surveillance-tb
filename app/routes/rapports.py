@@ -269,7 +269,7 @@ def export_pdf():
 
         elems = []
         title_style = ParagraphStyle("title", parent=styles["Heading1"],
-                                     textColor=NAVY_C, fontSize=16, spaceAfter=6)
+                                     textColor=NAVY_C, fontSize=16, leading=20, spaceAfter=6)
         sub_style   = ParagraphStyle("sub", parent=styles["Normal"],
                                      textColor=TEAL_C, fontSize=10, spaceAfter=12)
         head_style  = ParagraphStyle("head", parent=styles["Heading2"],

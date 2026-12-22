@@ -242,7 +242,7 @@ def export_centres_pdf():
         elems = []
         elems.append(Paragraph(
             "SENTIO — Détail par centre de santé (TB Tanger)",
-            ParagraphStyle("t", parent=styles["Heading1"], textColor=NAVY, fontSize=14, spaceAfter=4)))
+            ParagraphStyle("t", parent=styles["Heading1"], textColor=NAVY, fontSize=14, leading=18, spaceAfter=4)))
         elems.append(Paragraph(
             f"Filtre : {('Année ' + str(annee)) if annee else 'Toutes les années (2023-2025)'}",
             ParagraphStyle("f", parent=styles["Normal"], textColor=TEAL, fontSize=9, spaceAfter=4)))

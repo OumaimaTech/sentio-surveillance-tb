@@ -354,7 +354,7 @@ def export_pdf():
 
         # Titre
         title_style = ParagraphStyle("title", parent=styles["Heading1"],
-                                     textColor=NAVY_C, fontSize=14, spaceAfter=4)
+                                     textColor=NAVY_C, fontSize=14, leading=18, spaceAfter=4)
         elems.append(Paragraph("SENTIO — Données TB Tanger — Qualité des données", title_style))
 
         # Filtres
